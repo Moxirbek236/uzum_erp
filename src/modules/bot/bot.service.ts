@@ -328,11 +328,12 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
             try {
                 await this.editGroupMessage(this.botState.reportMessageId, reportText);
             } catch (err: any) {
-                if (err.response?.body?.description?.includes('message to edit not found')) {
+                const desc = err.response?.body?.description || err.message || '';
+                if (desc.includes('message to edit not found') || desc.includes('chat not found')) {
                     const res = await this.sendToGroup(reportText);
                     this.botState.reportMessageId = res.message_id;
                     this.saveState();
-                } else if (!err.response?.body?.description?.includes('message is not modified')) {
+                } else if (!desc.includes('message is not modified')) {
                     this.logger.error('Failed to edit report message', err);
                 }
             }
@@ -352,11 +353,12 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
             try {
                 await this.editGroupMessage(this.botState.slotsMessageId, slotsText);
             } catch (err: any) {
-                if (err.response?.body?.description?.includes('message to edit not found')) {
+                const desc = err.response?.body?.description || err.message || '';
+                if (desc.includes('message to edit not found') || desc.includes('chat not found')) {
                     const res = await this.sendToGroup(slotsText);
                     this.botState.slotsMessageId = res.message_id;
                     this.saveState();
-                } else if (!err.response?.body?.description?.includes('message is not modified')) {
+                } else if (!desc.includes('message is not modified')) {
                     this.logger.error('Failed to edit slots message', err);
                 }
             }
@@ -655,7 +657,8 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
             try {
                 await this.editGroupMessage(state.messageId, textToSend, keyboard ? { reply_markup: keyboard } : {});
             } catch (err: any) {
-                if (err.response?.body?.description?.includes('message to edit not found')) {
+                const desc = err.response?.body?.description || err.message || '';
+                if (desc.includes('message to edit not found') || desc.includes('chat not found')) {
                     const res = await this.sendToGroup(textToSend, keyboard ? { reply_markup: keyboard } : {});
                     state.messageId = res.message_id;
                 }
