@@ -144,3 +144,8 @@ model Invoice {
   updatedAt             DateTime @updatedAt
   rawData               Json?    // Original API response data
 }
+
+model BotState {
+  id    String @id @default("singleton")
+  state Json
+}

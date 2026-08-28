@@ -27,15 +27,17 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly uzumAuthService: UzumAuthService
-  ) { 
-    this.loadState();
-  }
+  ) {}
 
-  private loadState() {
+  private async loadState() {
     try {
-      if (fs.existsSync(this.stateFilePath)) {
+      const stateRecord = await this.prisma.botState.findUnique({ where: { id: 'singleton' } }).catch(() => null);
+      if (stateRecord && stateRecord.state) {
+        this.botState = stateRecord.state as any;
+      } else if (fs.existsSync(this.stateFilePath)) {
         const data = fs.readFileSync(this.stateFilePath, 'utf8');
         this.botState = JSON.parse(data);
+        await this.saveState();
       }
       if (!this.botState.shopAlerts) {
         this.botState.shopAlerts = {};
@@ -50,9 +52,14 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private saveState() {
+  private async saveState() {
     try {
       fs.writeFileSync(this.stateFilePath, JSON.stringify(this.botState, null, 2), 'utf8');
+      await this.prisma.botState.upsert({
+        where: { id: 'singleton' },
+        update: { state: this.botState as any },
+        create: { id: 'singleton', state: this.botState as any }
+      }).catch(() => null);
     } catch (err) {
       this.logger.error('Failed to save bot state', err);
     }
@@ -226,7 +233,9 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  onModuleInit() {
+  async onModuleInit() {
+    await this.loadState();
+    
     if (!this.botToken) {
       this.logger.warn('TELEGRAM_BOT_TOKEN is not defined in .env. Bot initialization skipped.');
       return;

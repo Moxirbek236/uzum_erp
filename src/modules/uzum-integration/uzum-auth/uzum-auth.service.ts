@@ -121,7 +121,7 @@ export class UzumAuthService {
       let shopsData: Array<{ id: number; shopTitle?: string; name?: string; title?: string }> = [];
 
       try {
-        const res = await fetch(`${this.financeUrl}/api/seller/shop/`, { headers });
+        const res = await fetch(`${this.baseUrl}/api/seller/shop/`, { headers });
         if (res.ok) {
           const parsed = await res.json();
           if (Array.isArray(parsed)) {
