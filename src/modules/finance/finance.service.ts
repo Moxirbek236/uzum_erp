@@ -16,7 +16,7 @@ export class FinanceService {
       this.prisma.order.count({ where: ordersWhere }),
       this.prisma.order.findMany({
         where: ordersWhere,
-        orderBy: { updatedAt: 'desc' },
+        orderBy: { createdAt: 'desc' },
         skip: page * size,
         take: size,
       }),

@@ -30,9 +30,12 @@ export class ShopsService {
       const uzumShopIds = permissions.map((p) => p.shopId);
       return this.prisma.shop.findMany({
         where: { uzumShopId: { in: uzumShopIds } },
+        orderBy: { createdAt: 'desc' },
       });
     }
 
-    return this.prisma.shop.findMany();
+    return this.prisma.shop.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
   }
 }

@@ -108,7 +108,7 @@ export class FboInvoicesService {
       this.prisma.invoice.count({ where }),
       this.prisma.invoice.findMany({
         where,
-        orderBy: { id: 'desc' },
+        orderBy: { createdAt: 'desc' },
         skip: (page - 1) * size,
         take: size,
       }),

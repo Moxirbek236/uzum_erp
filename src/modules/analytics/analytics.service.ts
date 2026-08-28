@@ -6,6 +6,7 @@ import { ReviewsService } from '../reviews/reviews.service';
 import { ProductsService } from '../products/products.service';
 import { FinanceService } from '../finance/finance.service';
 import { UzumAuthService } from '../uzum-integration/uzum-auth/uzum-auth.service';
+import { FboInvoicesService } from '../fbo-invoices/fbo-invoices.service';
 
 @Injectable()
 export class AnalyticsService {
@@ -15,6 +16,7 @@ export class AnalyticsService {
     private readonly productsService: ProductsService,
     private readonly financeService: FinanceService,
     private readonly uzumAuthService: UzumAuthService,
+    private readonly fboInvoicesService: FboInvoicesService,
   ) {}
 
   private readonly logger = new Logger(AnalyticsService.name);
@@ -78,6 +80,9 @@ export class AnalyticsService {
 
     // Sync reviews
     await this.reviewsService.syncReviewsFromUzum(token);
+
+    // Sync FBO invoices
+    await this.fboInvoicesService.syncFboInvoices();
 
     return { success: true, message: 'Uzum API sync completed successfully' };
   }
