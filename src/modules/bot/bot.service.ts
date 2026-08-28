@@ -20,6 +20,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     reportMessageId?: number, 
     slotsMessageId?: number,
     resolvedGroupChatId?: string,
+    trackedMessages?: number[],
     groupMembers?: Record<number, { id: number; username?: string; name: string }>,
     shopAlerts?: Record<number, { messageId?: number; hasSlot: boolean; isInteracting: boolean; interactionUntil?: number }>
   } = {};
@@ -44,6 +45,9 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       }
       if (!this.botState.groupMembers) {
         this.botState.groupMembers = {};
+      }
+      if (!this.botState.trackedMessages) {
+        this.botState.trackedMessages = [];
       }
     } catch (err) {
       this.botState.shopAlerts = {};
@@ -98,6 +102,10 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
         });
         if (res && res.message_id) {
           this.botState.resolvedGroupChatId = chatId;
+          if (!this.botState.trackedMessages) this.botState.trackedMessages = [];
+          if (!this.botState.trackedMessages.includes(res.message_id)) {
+            this.botState.trackedMessages.push(res.message_id);
+          }
           this.saveState();
           return res;
         }
@@ -378,6 +386,43 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
         }
     } catch(err) {
          this.logger.error('Error in updateDashboardMessages (slots)', err);
+    }
+  }
+
+  @Cron(CronExpression.EVERY_HOUR)
+  async cleanupOrphanMessages() {
+    this.logger.log('Running orphan messages cleanup...');
+    if (!this.botState.trackedMessages || this.botState.trackedMessages.length === 0) return;
+    
+    // Asosiy xabarlarning ID larini yig'amiz
+    const activeIds = new Set<number>();
+    if (this.botState.reportMessageId) activeIds.add(this.botState.reportMessageId);
+    if (this.botState.slotsMessageId) activeIds.add(this.botState.slotsMessageId);
+    if (this.botState.shopAlerts) {
+        for (const shop of Object.values(this.botState.shopAlerts)) {
+            if (shop.messageId) activeIds.add(shop.messageId);
+        }
+    }
+
+    const newTracked: number[] = [];
+    for (const msgId of this.botState.trackedMessages) {
+        if (activeIds.has(msgId)) {
+            newTracked.push(msgId);
+        } else {
+            try {
+                this.logger.log(`Deleting orphan message ID: ${msgId}`);
+                await this.deleteGroupMessage(msgId);
+            } catch (e) {
+                this.logger.warn(`Failed to delete orphan message ${msgId}`, e);
+            }
+        }
+    }
+    
+    // Yangilangan ro'yxatni saqlaymiz
+    if (this.botState.trackedMessages.length !== newTracked.length) {
+        this.botState.trackedMessages = newTracked;
+        this.saveState();
+        this.logger.log('Orphan messages cleaned and state saved.');
     }
   }
 
