@@ -17,6 +17,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { ProductsModule } from './modules/products/products.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { FboInvoicesModule } from './modules/fbo-invoices/fbo-invoices.module';
+import { SeederModule } from './modules/seeder/seeder.module';
 
 @Module({
   imports: [
@@ -38,7 +39,8 @@ import { FboInvoicesModule } from './modules/fbo-invoices/fbo-invoices.module';
     FinanceModule,
     BotModule, 
     SocketGatewayModule,
-    FboInvoicesModule
+    FboInvoicesModule,
+    SeederModule
   ],
   controllers: [AppController],
   providers: [AppService],
