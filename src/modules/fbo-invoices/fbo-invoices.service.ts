@@ -98,24 +98,43 @@ export class FboInvoicesService {
     return { success: true, count: syncedCount };
   }
 
+  private getStatusWeight(status: string | null): number {
+    if (!status) return 5;
+    const s = status.toUpperCase();
+    if (s === 'CREATED' || s.includes('DRAFT')) return 1;
+    if (s === 'READY_TO_SEND' || s.includes('SEND') || s.includes('SENT') || s.includes('TRANSIT')) return 2;
+    if (s === 'ACCEPTED' || s.includes('ACTED') || s.includes('RECEIVE') || s.includes('COMPLET')) return 3;
+    if (s === 'CANCELED' || s.includes('CANCEL') || s.includes('REJECT') || s.includes('ERROR')) return 4;
+    return 5;
+  }
+
   /**
    * Get synced invoices for frontend
    */
   async getInvoices(shopId?: number, page: number = 1, size: number = 20) {
     const where = shopId ? { shopId } : {};
     
-    const [total, data] = await Promise.all([
-      this.prisma.invoice.count({ where }),
-      this.prisma.invoice.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * size,
-        take: size,
-      }),
-    ]);
+    let data = await this.prisma.invoice.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+    });
+
+    data.sort((a, b) => {
+      const weightA = this.getStatusWeight(a.status);
+      const weightB = this.getStatusWeight(b.status);
+      
+      if (weightA !== weightB) {
+        return weightA - weightB;
+      }
+      
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+
+    const total = data.length;
+    const paginatedData = data.slice((page - 1) * size, page * size);
 
     return {
-      data,
+      data: paginatedData,
       total,
       page,
       size,

@@ -234,7 +234,16 @@ Javobingiz tabiiy inson yozganidek eshitilsin, robotik so'zlardan qoching. Faqat
             reviewId: reviewIdStr,
             content: content,
           },
-        ]
+        ],
+        // Format 5: Direct object with 'id' and 'text'
+        {
+          id: isNum ? parsedId : reviewIdStr,
+          text: content,
+        },
+        // Format 6: Just content object
+        {
+          content: content,
+        }
       ];
 
       for (let i = 0; i < payloadsToTry.length; i++) {
@@ -260,8 +269,8 @@ Javobingiz tabiiy inson yozganidek eshitilsin, robotik so'zlardan qoching. Faqat
           return true;
         }
         
-        // If it's a 4xx error (e.g. 401 Unauthorized, 403 Forbidden), don't retry with other formats
-        if (res.status >= 400 && res.status < 500) {
+        // If it's a 401 Unauthorized or 403 Forbidden, don't retry with other formats (token issue)
+        if (res.status === 401 || res.status === 403) {
           return false;
         }
       }
