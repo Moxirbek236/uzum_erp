@@ -284,16 +284,37 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
         }
       });
       
-      this.bot.onText(/\/report/, async () => {
-        await this.updateDashboardMessages();
+      this.bot.onText(/\/report/, async (msg: any) => {
+        if (msg.chat.id.toString() === this.getTargetChatId() || msg.chat.id.toString() === this.groupChatId || msg.chat.id.toString() === `-${this.groupChatId}`) {
+          await this.updateDashboardMessages();
+        } else {
+          const text = await this.buildMainDashboardMessage();
+          this.bot.sendMessage(msg.chat.id, text, { parse_mode: 'HTML' });
+        }
       });
 
-      this.bot.onText(/\/slots/, async () => {
-        await this.handleSlotMonitoringCron();
+      this.bot.onText(/\/slots/, async (msg: any) => {
+        if (msg.chat.id.toString() === this.getTargetChatId() || msg.chat.id.toString() === this.groupChatId || msg.chat.id.toString() === `-${this.groupChatId}`) {
+          await this.handleSlotMonitoringCron();
+        } else {
+          const text = await this.buildOpenSlotsMessage();
+          this.bot.sendMessage(msg.chat.id, text, { parse_mode: 'HTML' });
+        }
       });
 
-      this.bot.onText(/\/stats/, async () => {
-        await this.updateDashboardMessages();
+      this.bot.onText(/\/stats/, async (msg: any) => {
+        if (msg.chat.id.toString() === this.getTargetChatId() || msg.chat.id.toString() === this.groupChatId || msg.chat.id.toString() === `-${this.groupChatId}`) {
+          await this.updateDashboardMessages();
+        } else {
+          const text = await this.buildMainDashboardMessage();
+          this.bot.sendMessage(msg.chat.id, text, { parse_mode: 'HTML' });
+        }
+      });
+
+      this.bot.onText(/\/start/, (msg: any) => {
+        if (msg.chat.type === 'private') {
+          this.bot.sendMessage(msg.chat.id, "Assalomu alaykum! Men Uzum ERP botiman. Quyidagi buyruqlardan foydalanishingiz mumkin:\n/report - Hisobotni ko'rish\n/slots - Bo'sh slotlarni ko'rish\n/stats - Statistika");
+        }
       });
 
       // Handle inline keyboard button presses (bron qilish flow)
@@ -334,7 +355,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  @Cron(CronExpression.EVERY_MINUTE)
+  @Cron('0 */2 * * * *')
   async updateDashboardMessages() {
     this.logger.log('Updating dashboard and slots messages...');
     
@@ -612,11 +633,6 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       const sDateStr = fromDate.toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' });
       const sFromTime = fromDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' });
       const sToTime = toDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' });
-
-      let msg = `🏬 <b>${shopName || 'Ombor'}</b>\n\n`;
-      msg += `📦 Nakladnoy: <b>${invoiceId}</b>\n`;
-      msg += `✅ <b>Erkin slotlar topildi!</b>\n\n`;
-      msg += `📌 Eng yaqin vaqt: <b>${sDateStr} ${sFromTime} - ${sToTime}</b>\n`;
 
       let slotsList = '';
       openSlots.slice(0, 3).forEach((s, i) => {
