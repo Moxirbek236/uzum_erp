@@ -101,10 +101,10 @@ export class FboInvoicesService {
   private getStatusWeight(status: string | null): number {
     if (!status) return 5;
     const s = status.toUpperCase();
-    if (s === 'CREATED' || s.includes('DRAFT')) return 1;
-    if (s === 'READY_TO_SEND' || s.includes('SEND') || s.includes('SENT') || s.includes('TRANSIT')) return 2;
-    if (s === 'ACCEPTED' || s.includes('ACTED') || s.includes('RECEIVE') || s.includes('COMPLET')) return 3;
-    if (s === 'CANCELED' || s.includes('CANCEL') || s.includes('REJECT') || s.includes('ERROR')) return 4;
+    if (s.includes('YARATILGAN') || s.includes('CREATED') || s.includes('DRAFT')) return 1;
+    if (s.includes('YUBORIL') || s.includes('TAYYOR') || s.includes('SEND') || s.includes('SENT') || s.includes('TRANSIT')) return 2;
+    if (s.includes('QABUL') || s.includes('ACCEPTED') || s.includes('ACTED') || s.includes('RECEIVE') || s.includes('COMPLET')) return 3;
+    if (s.includes('BEKOR') || s.includes('CANCELED') || s.includes('CANCEL') || s.includes('REJECT') || s.includes('ERROR')) return 4;
     return 5;
   }
 
