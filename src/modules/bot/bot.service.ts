@@ -254,6 +254,16 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       const BotConstructor = TelegramBot.default || TelegramBot;
       this.bot = new BotConstructor(this.botToken, { polling: true });
 
+      this.bot.on('polling_error', (error: any) => {
+        if (error.code === 'ETELEGRAM' && error.message.includes('409 Conflict')) {
+          this.logger.warn('Telegram polling conflict (409): Another instance is already polling. (Expected if running locally and on Render simultaneously).');
+        } else if (error.code === 'EFATAL') {
+          this.logger.error(`Telegram polling fatal error: ${error.message}`);
+        } else {
+          this.logger.error(`Telegram polling error: ${error.message}`);
+        }
+      });
+
       // Handle Telegram Bot Messages: auto-detect group chat id, track members & clean user messages
       this.bot.on('message', async (msg: any) => {
         if (msg.from && !msg.from.is_bot) {
@@ -502,24 +512,44 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     const firstUser = await this.prisma.user.findFirst({
       where: { uzumToken: { not: null } },
     });
-    return firstUser?.uzumToken || null;
+    
+    if (firstUser?.uzumToken) {
+      return firstUser.uzumToken;
+    }
+    
+    // Auto-login fallback if NO user exists
+    return await this.refreshUzumToken(true);
   }
 
-  private async refreshUzumToken(): Promise<string | null> {
+  private async refreshUzumToken(forceCreate: boolean = false): Promise<string | null> {
     if (process.env.AUTO_LOGIN !== 'true') return null;
     const autoUser = process.env.UZUM_USERNAME;
     const autoPass = process.env.UZUM_PASSWORD;
     if (!autoUser || !autoPass) return null;
 
-    this.logger.log('Auto-login triggered due to 401 Unauthorized in BotService');
+    this.logger.log('Auto-login triggered in BotService');
     const session = await this.uzumAuthService.loginToUzum(autoUser, autoPass);
     if (session && session.token) {
-      const user = await this.prisma.user.findFirst({ where: { uzumToken: { not: null } } });
+      let user = await this.prisma.user.findFirst({ where: { uzumToken: { not: null } } });
       if (user) {
         await this.prisma.user.update({
           where: { id: user.id },
           data: { uzumToken: session.token }
         });
+        return session.token;
+      } else if (forceCreate) {
+        // Create a system user to hold the token
+        user = await this.prisma.user.create({
+          data: {
+             phone: autoUser,
+             password: 'AUTO_GENERATED',
+             name: session.name || 'System User',
+             role: 'ADMIN',
+             uzumToken: session.token
+          }
+        });
+        // Auto-sync shops so the bot has something to check
+        await this.uzumAuthService.syncShopsForUser(user.id, session.token).catch(e => this.logger.error('Failed to auto-sync shops', e));
         return session.token;
       }
     }
