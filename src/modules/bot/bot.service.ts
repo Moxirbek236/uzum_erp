@@ -22,7 +22,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     resolvedGroupChatId?: string,
     trackedMessages?: number[],
     groupMembers?: Record<number, { id: number; username?: string; name: string }>,
-    shopAlerts?: Record<number, { messageId?: number; hasSlot: boolean; isInteracting: boolean; interactionUntil?: number }>
+    shopAlerts?: Record<number, { messageId?: number; hasSlot: boolean; isInteracting: boolean; interactionUntil?: number; earliestSlotTime?: number }>
   } = {};
 
   constructor(
@@ -739,7 +739,8 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     }
 
     const isTransition = (state.hasSlot !== nextStateHasSlot);
-    const shouldDeleteAndCreate = isTransition;
+    const isEarlierSlot = Boolean(hasSlot && info?.timeFrom && state.earliestSlotTime && info.timeFrom < state.earliestSlotTime);
+    const shouldDeleteAndCreate = isTransition || isEarlierSlot;
 
     if (shouldDeleteAndCreate || !state.messageId) {
         // Delete old
@@ -769,6 +770,11 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
     }
 
     state.hasSlot = nextStateHasSlot;
+    if (hasSlot && info?.timeFrom) {
+        state.earliestSlotTime = info.timeFrom;
+    } else if (!hasSlot) {
+        state.earliestSlotTime = undefined;
+    }
     this.botState.shopAlerts[shopId] = state;
     this.saveState();
   }
