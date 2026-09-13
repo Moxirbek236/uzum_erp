@@ -306,6 +306,8 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       this.bot.onText(/\/slots/, async (msg: any) => {
         if (msg.chat.id.toString() === this.getTargetChatId() || msg.chat.id.toString() === this.groupChatId || msg.chat.id.toString() === `-${this.groupChatId}`) {
           await this.handleSlotMonitoringCron();
+          const text = await this.buildOpenSlotsMessage();
+          this.bot.sendMessage(msg.chat.id, text, { parse_mode: 'HTML' });
         } else {
           const text = await this.buildOpenSlotsMessage();
           this.bot.sendMessage(msg.chat.id, text, { parse_mode: 'HTML' });
@@ -647,7 +649,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
         .filter(
           (s) =>
             s.timeFrom !== reservedFrom &&
-            s.timeFrom >= now &&
+            s.timeTo >= now &&
             (!daysLimit || s.timeFrom <= now + daysLimit * 24 * 60 * 60 * 1000),
         )
         .sort((a, b) => a.timeFrom - b.timeFrom);
