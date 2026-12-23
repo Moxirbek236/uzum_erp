@@ -35,7 +35,9 @@ export class UzumOpenApi implements OnApplicationBootstrap {
       const shops = await this.shops();
       this.logger.log(`Uzum OpenAPI ishlayapti: ${shops.map((s) => s.title).join(', ')}`);
     } catch (err: any) {
-      this.logger.error(`Uzum OpenAPI: ${err.message}`);
+      // Kalitning o'zi emas, faqat shakli: noto'g'ri nusxalanganini shundan bilsa bo'ladi
+      const parts = this.key.split(/[\s,;]+/).map((part) => part.length);
+      this.logger.error(`Uzum OpenAPI: ${err.message} (kalit uzunligi: ${parts.join(' + ')}, kutilgani 44)`);
     }
   }
 
