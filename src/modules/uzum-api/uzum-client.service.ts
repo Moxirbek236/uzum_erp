@@ -103,7 +103,17 @@ export class UzumClient {
     try {
       data = JSON.parse(text);
     } catch {
-      return new UzumApiError(res.status, `Uzum API xatosi (HTTP ${res.status})`);
+      // JSON bo'lmagan javob API'dan emas, uning oldidagi himoyadan keladi
+      const page = text.replace(/<(style|script)[\s\S]*?<\/\1>|<[^>]+>/gi, ' ').replace(/\s+/g, ' ').trim();
+      this.logger.warn(
+        `HTTP ${res.status}, server=${res.headers.get('server')}, type=${res.headers.get('content-type')}: ${page.slice(0, 300)}`,
+      );
+      return new UzumApiError(
+        res.status,
+        res.status === 403
+          ? "Uzum bu server so'rovlarini rad etdi (HTTP 403, tarmoq himoyasi)"
+          : `Uzum API xatosi (HTTP ${res.status})`,
+      );
     }
     // assortment API xatolarni [{ path, msg }] ko'rinishida qaytaradi
     if (Array.isArray(data)) {
