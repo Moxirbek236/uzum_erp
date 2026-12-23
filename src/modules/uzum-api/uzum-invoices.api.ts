@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { UzumApiError, UzumClient } from './uzum-client.service';
+import { BLOCKED_CODE, UzumApiError, UzumClient } from './uzum-client.service';
+import { UzumOpenApi } from './uzum-open-api.service';
 import { needsAutoSlot, pickSlots, TimeSlot } from './slot-picker';
 
 export interface InvoiceItemInput {
@@ -27,7 +28,10 @@ const envNumber = (name: string, fallback: number) => {
 export class UzumInvoicesApi {
   private readonly logger = new Logger(UzumInvoicesApi.name);
 
-  constructor(private readonly uzum: UzumClient) {}
+  constructor(
+    private readonly uzum: UzumClient,
+    private readonly openApi: UzumOpenApi,
+  ) {}
 
   /** Bitta donaga yopishtiriladigan QR soni: FOOTZY - 2, qolganlari (ParfumePoint) - 1. */
   stickersPerItem(shopTitle: string): number {
@@ -35,14 +39,25 @@ export class UzumInvoicesApi {
   }
 
   list(shopId: number, page = 0, size = 20): Promise<any[]> {
+    if (this.openApi.enabled) return this.openApi.invoices(shopId, page, size);
     return this.uzum.get(`/seller/shop/${shopId}/invoice`, { page, size });
   }
 
-  get(shopId: number, invoiceId: number): Promise<any> {
+  async get(shopId: number, invoiceId: number): Promise<any> {
+    if (this.openApi.enabled) {
+      for (let page = 0; page < 20; page++) {
+        const invoices = await this.openApi.invoices(shopId, page, 50);
+        const found = invoices.find((i) => i.id === invoiceId);
+        if (found) return found;
+        if (invoices.length < 50) break;
+      }
+      throw new Error(`#${invoiceId} nakladnoy topilmadi.`);
+    }
     return this.uzum.get(`/seller/shop/${shopId}/invoice/${invoiceId}`);
   }
 
   products(shopId: number, invoiceId: number): Promise<any[]> {
+    if (this.openApi.enabled) return this.openApi.invoiceProducts(shopId, invoiceId);
     return this.uzum.get(`/seller/shop/${shopId}/invoice/getInvoiceProducts`, { invoiceId });
   }
 
@@ -148,6 +163,7 @@ export class UzumInvoicesApi {
         const slot = await this.bookNearestSlot(shopId, invoice);
         if (slot) booked.push({ invoice, slot });
       } catch (err: any) {
+        if (err instanceof UzumApiError && err.code === BLOCKED_CODE) break; // UzumClient o'zi logga yozadi
         this.logger.error(`#${invoice.id} uchun avtomatik bron xatosi: ${err.message}`);
       }
     }
@@ -176,9 +192,15 @@ export class UzumInvoicesApi {
       const res = await this.uzum.get(`/seller/shop/${shopId}/invoice/printInvoice`, { invoiceId });
       invoicePdf = Buffer.from(res.pdf, 'base64');
     } catch (err) {
-      if (!(err instanceof UzumApiError) || err.code !== '003-invoice-time-slot-required') throw err;
-      warning =
-        "Uzum nakladnoy PDF'ini faqat ta'minlash vaqti tanlangandan keyin beradi. Hozircha faqat QR-kodlar tayyor.";
+      const code = err instanceof UzumApiError ? err.code : undefined;
+      if (code === '003-invoice-time-slot-required') {
+        warning =
+          "Uzum nakladnoy PDF'ini faqat ta'minlash vaqti tanlangandan keyin beradi. Hozircha faqat yorliqlar tayyor.";
+      } else if (code === BLOCKED_CODE) {
+        warning = "Nakladnoy PDF'ini bu server ololmaydi, uni kabinetdan yuklab oling. Yorliqlar tayyor.";
+      } else {
+        throw err;
+      }
     }
 
     return {
@@ -195,6 +217,7 @@ export class UzumInvoicesApi {
     shopId: number,
     data: { barcodeTypeId: number; skuId: number; amount: number }[],
   ): Promise<Buffer> {
+    if (this.openApi.enabled) return this.openApi.printLabels(shopId, data);
     return this.uzum.request('POST', `/seller/shop/${shopId}/products/v3/barcodes/print`, {
       body: { data },
       binary: true,

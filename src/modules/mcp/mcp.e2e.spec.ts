@@ -152,4 +152,53 @@ describe('MCP server', () => {
   it("noma'lum do'konda tushunarli xato beradi", async () => {
     await expect(call('list_invoices', { shop: 'yoq' })).rejects.toThrow('FOOTZY, ParfumePoint');
   });
+
+  describe('rasmiy API kaliti bilan', () => {
+    let calls: { url: URL; auth: string; body: any }[];
+    beforeEach(() => {
+      calls = [];
+      process.env.UZUM_API_KEYS = 'official-key';
+      global.fetch = (async (input: any, init: any) => {
+        const url = new URL(String(input?.url ?? input));
+        if (!url.hostname.endsWith('uzum.uz')) return realFetch(input, init);
+        calls.push({ url, auth: init.headers.Authorization, body: init.body && JSON.parse(init.body) });
+        const path = url.pathname.replace('/api/seller-openapi', '');
+        const json = (data: any) => new Response(JSON.stringify(data));
+        if (path === '/v1/shops') return json([{ id: 88415, name: 'FOOTZY' }]);
+        if (path === '/v1/shop/88415/invoice/products') {
+          return json([{ skuForInvoiceDtoList: [{ id: 111, quantityToStock: 60 }] }]);
+        }
+        if (path.endsWith('/barcodes/print')) return new Response('%PDF-labels');
+        if (path === '/v1/product/shop/88415') {
+          return json({ productList: [{ productId: 5, skuList: [{ skuId: 111, skuFullTitle: 'S', price: 100 }] }] });
+        }
+        if (path.endsWith('/sendPriceData')) return new Response('');
+        return new Response('<title>Just a moment...</title>', { status: 403 });
+      }) as typeof fetch;
+    });
+    afterEach(() => {
+      delete process.env.UZUM_API_KEYS;
+    });
+
+    it("yorliqlarni chiqaradi, kabinet yopiq bo'lsa PDF haqida ogohlantiradi", async () => {
+      const result = await call('get_invoice_documents', { shop: 'FOOTZY', invoiceId: 9 });
+      expect(result.stickersTotal).toBe(120);
+      expect(result.invoicePdfUrl).toBeNull();
+      expect(result.warning).toContain('kabinetdan');
+      expect(await (await realFetch(result.qrPdfUrl)).text()).toBe('%PDF-labels');
+      const print = calls.find((c) => c.url.pathname.endsWith('/barcodes/print'));
+      expect(print?.auth).toBe('official-key');
+      expect(print?.body.data.map((d: any) => d.amount)).toEqual([100, 20]);
+    });
+
+    it("narxni rasmiy API orqali o'zgartiradi, fullPrice'siz rad etadi", async () => {
+      const args = { shop: 'FOOTZY', productId: 5 };
+      await expect(call('update_prices', { ...args, prices: [{ skuId: 111, price: 90 }] })).rejects.toThrow('fullPrice');
+      await call('update_prices', { ...args, prices: [{ skuId: 111, price: 90, fullPrice: 200 }] });
+      expect(calls.at(-1)?.body).toEqual({
+        productId: 5,
+        skuList: [{ skuId: 111, skuTitle: 'S', fullPrice: 200, sellPrice: 90 }],
+      });
+    });
+  });
 });

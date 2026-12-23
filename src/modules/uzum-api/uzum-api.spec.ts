@@ -1,5 +1,6 @@
 import { needsAutoSlot, pickSlots } from './slot-picker';
 import { combinations, comboForSku, fillSkuTitle } from './sku-combos';
+import { salesFromOrders } from './sales-report';
 import { longestActiveSale, salePrice } from './uzum-marketing.api';
 
 const HOUR = 3_600_000;
@@ -79,5 +80,30 @@ describe('aksiyalar', () => {
     expect(salePrice(sku, { maxDiscountPercent: 30 })).toEqual({ price: 29700 });
     expect(salePrice(sku, { maxDiscountPercent: 30, discountPercent: 10 })).toEqual({ price: 27000 });
     expect(salePrice({ ...sku, recommendedPrice: 15000 }, { maxDiscountPercent: 30 })).toHaveProperty('skip');
+  });
+});
+
+describe('salesFromOrders', () => {
+  const order = (over: object) => ({
+    orderId: 1, productId: 7, productTitle: 'P', status: 'PROCESSING', amount: 2, amountReturns: 0,
+    sellPrice: 100, sellerProfit: 150, date: Date.UTC(2026, 11, 22, 20, 0), ...over,
+  });
+
+  it('Toshkent kuni bo\'yicha guruhlaydi, bekor va qaytganlarni chiqarib tashlaydi', () => {
+    const rows = salesFromOrders(
+      [
+        order({}),
+        order({ orderId: 2, amount: 2, amountReturns: 1, sellerProfit: 70 }),
+        order({ orderId: 3, status: 'CANCELED' }),
+      ],
+      'day',
+    );
+    expect(rows).toEqual([
+      { date: '2026-12-23', revenue: 300, itemsSold: 3, afterCommission: 220, orders: 2 },
+    ]);
+  });
+
+  it('hafta dushanbadan boshlanadi', () => {
+    expect(salesFromOrders([order({})], 'week')[0].date).toBe('2026-12-21');
   });
 });

@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { UzumAuthService } from '../uzum-integration/uzum-auth/uzum-auth.service';
 
@@ -13,6 +13,10 @@ export class UzumApiError extends Error {
   }
 }
 
+/** Kabinet API'si tarmoq himoyasi bilan yopilganini bildiradi. */
+export const BLOCKED_CODE = 'network-blocked';
+const BLOCK_PAUSE_MS = 10 * 60 * 1000;
+
 type QueryValue = string | number | boolean | undefined | null;
 
 export interface UzumRequestOptions {
@@ -24,9 +28,10 @@ export interface UzumRequestOptions {
 
 /** Uzum seller kabineti API'lariga yagona kirish nuqtasi. */
 @Injectable()
-export class UzumClient implements OnApplicationBootstrap {
+export class UzumClient {
   private readonly logger = new Logger(UzumClient.name);
   private refreshing: Promise<string | null> | null = null;
+  private blockedUntil = 0;
 
   private readonly bases = {
     seller: `${process.env.UZUM_SELLER_API_BASE || 'https://api-seller.uzum.uz'}/api`,
@@ -41,23 +46,6 @@ export class UzumClient implements OnApplicationBootstrap {
     private readonly auth: UzumAuthService,
   ) {}
 
-  /** Rasmiy seller OpenAPI shu serverdan ochiladimi: JSON javob (401 ham) - ha, HTML - tarmoq bloki. */
-  async onApplicationBootstrap() {
-    if (process.env.NODE_ENV === 'test') return;
-    const key = process.env.UZUM_OPENAPI_KEY;
-    try {
-      const res = await fetch('https://api-seller.uzum.uz/api/seller-openapi/v1/shops', {
-        headers: { Accept: 'application/json', ...(key ? { Authorization: key } : {}) },
-        signal: AbortSignal.timeout(20_000),
-      });
-      this.logger.log(
-        `Uzum OpenAPI: HTTP ${res.status}, type=${res.headers.get('content-type')}, kalit=${key ? 'bor' : "yo'q"}`,
-      );
-    } catch (err: any) {
-      this.logger.warn(`Uzum OpenAPI: ${err.message}`);
-    }
-  }
-
   get<T = any>(path: string, query?: UzumRequestOptions['query']): Promise<T> {
     return this.request<T>('GET', path, { query });
   }
@@ -67,6 +55,8 @@ export class UzumClient implements OnApplicationBootstrap {
   }
 
   async request<T = any>(method: string, path: string, options: UzumRequestOptions = {}): Promise<T> {
+    // Uzum himoyasi rad etganda uni qayta-qayta bezovta qilmaymiz
+    if (Date.now() < this.blockedUntil) throw this.blockedError();
     const token = (await this.storedToken()) ?? (await this.refreshToken());
     if (!token) {
       throw new UzumApiError(401, 'Uzum token topilmadi. Avval ERP orqali Uzum hisobiga kiring.');
@@ -125,12 +115,11 @@ export class UzumClient implements OnApplicationBootstrap {
       this.logger.warn(
         `HTTP ${res.status}, server=${res.headers.get('server')}, type=${res.headers.get('content-type')}: ${page.slice(0, 300)}`,
       );
-      return new UzumApiError(
-        res.status,
-        res.status === 403
-          ? "Uzum bu server so'rovlarini rad etdi (HTTP 403, tarmoq himoyasi)"
-          : `Uzum API xatosi (HTTP ${res.status})`,
-      );
+      if (res.status === 403) {
+        this.blockedUntil = Date.now() + BLOCK_PAUSE_MS;
+        return this.blockedError();
+      }
+      return new UzumApiError(res.status, `Uzum API xatosi (HTTP ${res.status})`);
     }
     // assortment API xatolarni [{ path, msg }] ko'rinishida qaytaradi
     if (Array.isArray(data)) {
@@ -141,6 +130,14 @@ export class UzumClient implements OnApplicationBootstrap {
       res.status,
       first?.detailMessage || first?.message || data?.message || data?.error || `HTTP ${res.status}`,
       first?.code,
+    );
+  }
+
+  private blockedError(): UzumApiError {
+    return new UzumApiError(
+      403,
+      "Uzum kabinet API'si bu serverdan yopiq (Cloudflare himoyasi). Bu amal rasmiy OpenAPI'da ham yo'q, uni kabinetning o'zida bajaring yoki Uzumdan server IP'siga ruxsat oling.",
+      BLOCKED_CODE,
     );
   }
 

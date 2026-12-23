@@ -1,11 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
+import { UzumOpenApi } from '../uzum-api/uzum-open-api.service';
+
+const SYNC_DAYS = 90;
 
 @Injectable()
 export class FinanceService {
   private readonly logger = new Logger(FinanceService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly openApi: UzumOpenApi,
+  ) {}
 
   async getFinanceSummary(shopId?: number, page = 0, size = 20) {
     const summaryWhere = shopId ? { shopId } : {};
@@ -186,34 +192,20 @@ export class FinanceService {
       // 2. Sync Finance Orders
       for (const shop of shops) {
         try {
-          let page = 0;
-          let hasMore = true;
-          let synced = 0;
-          const size = 1000000; // Use max size as Uzum allows it for faster fetching
-
-          while (hasMore) {
-            const ordersUrl = `${baseUrl}/api/seller/finance/orders?size=${size}&page=${page}&shopIds=${shop.uzumShopId}`;
-            const res = await fetch(ordersUrl, { headers });
-            if (!res.ok) {
-              hasMore = false;
-              break;
-            }
-
-            const data = await res.json();
-            const orderItems = data.orderItems || [];
-            
-            if (orderItems.length === 0) {
-              hasMore = false;
-              break;
-            }
-
+          // Kabinetning finance/orders manzili o'chirilgan, buyurtmalar rasmiy API'dan olinadi
+          if (!this.openApi.enabled) {
+            this.logger.warn("Buyurtmalar sinxronlanmadi: Uzum OpenAPI kaliti yo'q");
+            break;
+          }
+          const now = Date.now();
+          const orderItems = await this.openApi.allOrders(shop.uzumShopId, now - SYNC_DAYS * 86_400_000, now);
             for (const item of orderItems) {
               const orderIdStr = String(item.id);
               await this.prisma.order.upsert({
                 where: { id: orderIdStr },
                 update: {
                   status: item.status || 'COMPLETED',
-                  sellPrice: item.sellPrice || 0,
+                  sellPrice: item.sellPrice ?? item.sellerPrice ?? 0,
                   sellerProfit: item.sellerProfit || 0,
                   commission: item.commission || 0,
                   purchasePrice: item.purchasePrice || 0,
@@ -231,7 +223,7 @@ export class FinanceService {
                   id: orderIdStr,
                   shopId: shop.uzumShopId,
                   status: item.status || 'COMPLETED',
-                  sellPrice: item.sellPrice || 0,
+                  sellPrice: item.sellPrice ?? item.sellerPrice ?? 0,
                   sellerProfit: item.sellerProfit || 0,
                   commission: item.commission || 0,
                   purchasePrice: item.purchasePrice || 0,
@@ -247,15 +239,7 @@ export class FinanceService {
                 }
               });
             }
-            synced += orderItems.length;
-
-            if (orderItems.length < size) {
-              hasMore = false;
-            } else {
-              page++;
-            }
-          }
-          this.logger.log(`Synced ${synced} finance orders for shop ${shop.uzumShopId}`);
+          this.logger.log(`Synced ${orderItems.length} finance orders for shop ${shop.uzumShopId}`);
         } catch (e) {
           this.logger.error(`Failed to sync finance orders for shop ${shop.uzumShopId}:`, e);
         }

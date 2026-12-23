@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { UzumClient } from './uzum-client.service';
+import { UzumOpenApi } from './uzum-open-api.service';
 import {
   Characteristic,
   Combo,
@@ -64,12 +65,24 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 @Injectable()
 export class UzumProductsApi {
-  constructor(private readonly uzum: UzumClient) {}
+  constructor(
+    private readonly uzum: UzumClient,
+    private readonly openApi: UzumOpenApi,
+  ) {}
 
   async list(
     shopId: number,
     options: { filter?: ProductFilter; search?: string; page?: number; size?: number } = {},
   ): Promise<{ total: number; products: any[] }> {
+    if (this.openApi.enabled) {
+      const res = await this.openApi.products(shopId, {
+        page: options.page ?? 0,
+        size: options.size ?? 20,
+        filter: options.filter === 'WARN' ? 'WARNING' : (options.filter ?? 'ALL'),
+        searchQuery: options.search || undefined,
+      });
+      return { total: res.totalProductsAmount, products: res.productList ?? [] };
+    }
     const res = await this.uzum.get(`/seller/shop/${shopId}/product/getProducts`, {
       page: options.page ?? 0,
       size: options.size ?? 20,
@@ -411,10 +424,20 @@ export class UzumProductsApi {
     changes: { skuId: number; price: number; fullPrice?: number }[],
     maxChangePercent: number,
   ) {
-    const { skuList } = await this.skuData(shopId, productId);
+    const official = this.openApi.enabled;
+    const skuList = official
+      ? (await this.openApi.product(shopId, productId)).skuList.map((s: any) => ({
+          id: s.skuId,
+          skuTitle: s.skuFullTitle ?? s.skuTitle,
+          sellPrice: s.price,
+        }))
+      : (await this.skuData(shopId, productId)).skuList;
     const planned = changes.map((change) => {
       const sku = skuList.find((s: any) => s.id === change.skuId);
       if (!sku) throw new Error(`Bu mahsulotda ${change.skuId} SKU yo'q.`);
+      if (official && !change.fullPrice) {
+        throw new Error(`${sku.skuTitle}: fullPrice (chegirmasiz narx) ham kerak, rasmiy API uni ko'rsatmaydi.`);
+      }
       const fullPrice = change.fullPrice ?? Math.max(sku.fullPrice ?? 0, change.price);
       if (change.price > fullPrice) {
         throw new Error(`${sku.skuTitle}: sotish narxi to'liq narxdan katta bo'lmasin.`);
@@ -427,6 +450,15 @@ export class UzumProductsApi {
       }
       return { skuId: change.skuId, sku: sku.skuTitle, oldPrice: sku.sellPrice, price: change.price, fullPrice };
     });
+
+    if (official) {
+      await this.openApi.sendPrices(
+        shopId,
+        productId,
+        planned.map((p) => ({ skuId: p.skuId, skuTitle: p.sku, fullPrice: p.fullPrice, sellPrice: p.price })),
+      );
+      return planned.map((p) => ({ ...p, ok: true }));
+    }
 
     const results = [];
     for (const { skuId, sku, oldPrice, price, fullPrice } of planned) {

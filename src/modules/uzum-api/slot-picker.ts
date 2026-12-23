@@ -24,8 +24,9 @@ export function pickSlots(slots: TimeSlot[], window: SlotWindow, now = Date.now(
     .sort((a, b) => a.timeFrom - b.timeFrom);
 }
 
-/** Uzum sanani "DD.MM.YYYY" ko'rinishida beradi. */
+/** Kabinet sanani "DD.MM.YYYY" ko'rinishida beradi, rasmiy API esa ISO qaytarishi mumkin. */
 export function parseUzumDate(value: string): number {
+  if (!/^\d{2}\.\d{2}\.\d{4}$/.test(value)) return Date.parse(value);
   const [day, month, year] = value.split('.').map(Number);
   return Date.UTC(year, month - 1, day);
 }

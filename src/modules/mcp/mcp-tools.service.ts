@@ -733,6 +733,7 @@ export class McpToolsService {
         const { id: shopId } = await this.insights.shop(a.shop);
         const rows = await this.insights.sales(shopId, a.dateFrom, a.dateTo, a.groupBy);
         if (a.groupBy !== 'product') return rows;
+        if (rows.every((r: any) => r.title)) return rows;
         const { products } = await this.products.list(shopId, { size: 1000 });
         const titles = new Map(products.map((p) => [p.productId, p.title]));
         return rows.map((r: any) => ({ title: titles.get(r.productId), ...r }));
