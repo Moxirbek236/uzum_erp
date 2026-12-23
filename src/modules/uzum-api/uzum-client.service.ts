@@ -34,7 +34,8 @@ export class UzumClient {
   private blockedUntil = 0;
 
   private readonly bases = {
-    seller: `${process.env.UZUM_SELLER_API_BASE || 'https://api-seller.uzum.uz'}/api`,
+    // Kabinetning o'zi hozir shu manzildan foydalanadi (api-seller.uzum.uz emas)
+    seller: `${process.env.UZUM_PUBLIC_API_BASE || 'https://api.uzum.uz'}/api`,
     assortment: `${process.env.UZUM_PUBLIC_API_BASE || 'https://api.uzum.uz'}/api/assortment/v1`,
     analytics:
       process.env.UZUM_ANALYTICS_API_BASE ||
