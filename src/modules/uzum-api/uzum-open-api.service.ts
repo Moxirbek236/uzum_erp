@@ -2,6 +2,9 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { UzumApiError } from './uzum-client.service';
 
 const PAGE_SIZE = 100;
+const REQUEST_GAP_MS = 350;
+const MAX_429_RETRIES = 4;
+const SHOPS_TTL_MS = 10 * 60 * 1000;
 const MAX_LABELS_PER_ROW = 100;
 const MAX_LABEL_ROWS = 100;
 
@@ -15,6 +18,9 @@ type Query = Record<string, string | number | undefined>;
 export class UzumOpenApi implements OnApplicationBootstrap {
   private readonly logger = new Logger(UzumOpenApi.name);
   private readonly base = `${process.env.UZUM_SELLER_API_BASE || 'https://api-seller.uzum.uz'}/api/seller-openapi`;
+
+  private queue: Promise<unknown> = Promise.resolve();
+  private shopsCache?: { shops: { id: number; title: string }[]; expiresAt: number };
 
   private get key(): string {
     const raw = process.env.UZUM_OPENAPI_KEY || process.env.UZUM_API_KEYS || '';
@@ -44,8 +50,11 @@ export class UzumOpenApi implements OnApplicationBootstrap {
   }
 
   async shops(): Promise<{ id: number; title: string }[]> {
-    const shops = await this.json<any[]>('GET', '/v1/shops');
-    return shops.map((s) => ({ id: s.id, title: s.name }));
+    if (this.shopsCache && this.shopsCache.expiresAt > Date.now()) return this.shopsCache.shops;
+    const data = await this.json<any[]>('GET', '/v1/shops');
+    const shops = data.map((s) => ({ id: s.id, title: s.name }));
+    this.shopsCache = { shops, expiresAt: Date.now() + SHOPS_TTL_MS };
+    return shops;
   }
 
   products(shopId: number, query: Query): Promise<any> {
@@ -123,7 +132,16 @@ export class UzumOpenApi implements OnApplicationBootstrap {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  private async send(method: string, path: string, query: Query, body?: unknown): Promise<Response> {
+  /** Uzum soniyalik limit qo'ygan, shuning uchun so'rovlar bittadan, oraliq bilan ketadi. */
+  private send(method: string, path: string, query: Query, body?: unknown): Promise<Response> {
+    const result = this.queue.then(() => this.request(method, path, query, body));
+    this.queue = result
+      .catch(() => undefined)
+      .then(() => new Promise((resolve) => setTimeout(resolve, REQUEST_GAP_MS)));
+    return result;
+  }
+
+  private async request(method: string, path: string, query: Query, body?: unknown): Promise<Response> {
     const url = new URL(this.base + path);
     for (const [name, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(name, String(value));
@@ -140,8 +158,8 @@ export class UzumOpenApi implements OnApplicationBootstrap {
         signal: AbortSignal.timeout(60_000),
       });
       if (res.ok) return res;
-      if (res.status === 429 && attempt < 3) {
-        await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+      if (res.status === 429 && attempt < MAX_429_RETRIES) {
+        await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
         continue;
       }
       const text = await res.text().catch(() => '');
@@ -152,6 +170,7 @@ export class UzumOpenApi implements OnApplicationBootstrap {
       } catch {
         // JSON emas: holat kodi yetarli
       }
+      if (res.status === 429) message = "so'rovlar limiti tugadi, birozdan keyin urinib ko'ring (HTTP 429)";
       if (res.status === 401) message = "API kaliti noto'g'ri yoki bekor qilingan (HTTP 401)";
       throw new UzumApiError(res.status, `Uzum OpenAPI: ${message}`);
     }
