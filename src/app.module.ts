@@ -18,6 +18,7 @@ import { ProductsModule } from './modules/products/products.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { FboInvoicesModule } from './modules/fbo-invoices/fbo-invoices.module';
 import { SeederModule } from './modules/seeder/seeder.module';
+import { McpModule } from './modules/mcp/mcp.module';
 
 @Module({
   imports: [
@@ -40,7 +41,8 @@ import { SeederModule } from './modules/seeder/seeder.module';
     BotModule, 
     SocketGatewayModule,
     FboInvoicesModule,
-    SeederModule
+    SeederModule,
+    McpModule,
   ],
   controllers: [AppController],
   providers: [AppService],

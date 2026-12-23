@@ -2,6 +2,8 @@ import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/commo
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { UzumAuthService } from '../uzum-integration/uzum-auth/uzum-auth.service';
+import { UzumInvoicesApi } from '../uzum-api/uzum-invoices.api';
+import { TimeSlot } from '../uzum-api/slot-picker';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -27,7 +29,8 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly uzumAuthService: UzumAuthService
+    private readonly uzumAuthService: UzumAuthService,
+    private readonly invoicesApi: UzumInvoicesApi,
   ) {}
 
   private async loadState() {
@@ -484,11 +487,59 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       if (!shops.length) return;
 
       for (const shop of shops) {
+        await this.autoBookSlots(shop.uzumShopId, shop.name);
         await this.checkSlotsForShop(token, shop.uzumShopId, shop.name);
       }
     } finally {
       this.isRunning = false;
     }
+  }
+
+  /**
+   * Slotsiz yangi nakladnoylarga eng yaqin vaqtni o'zi bron qiladi va
+   * guruhga nakladnoy PDF'i bilan QR-kodlarni yuboradi. AUTO_BOOK_SLOTS=false o'chiradi.
+   */
+  private async autoBookSlots(shopId: number, shopName: string) {
+    if (process.env.AUTO_BOOK_SLOTS === 'false') return;
+    try {
+      const booked = await this.invoicesApi.autoBook(shopId);
+      for (const { invoice, slot } of booked) {
+        this.logger.log(`#${invoice.id} avtomatik bron qilindi: ${new Date(slot.timeFrom).toISOString()}`);
+        await this.announceAutoBooking(shopId, shopName, invoice, slot);
+      }
+    } catch (err) {
+      this.logger.error(`Avtomatik bron xatosi (${shopName})`, err);
+    }
+  }
+
+  private async announceAutoBooking(shopId: number, shopName: string, invoice: any, slot: TimeSlot) {
+    if (!this.bot) return;
+    const time = (ms: number, options: Intl.DateTimeFormatOptions) =>
+      new Date(ms).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', ...options });
+    const clock = { hour: '2-digit', minute: '2-digit' } as const;
+    const chatId = this.getTargetChatId();
+
+    // sendToGroup emas: u kuzatuvga oladi va soatlik tozalash bu xabarni o'chirib yuborardi
+    await this.bot.sendMessage(
+      chatId,
+      `<b>✅ Vaqt avtomatik bron qilindi</b>\n\n` +
+        `🏪 <b>Do'kon:</b> ${shopName}\n` +
+        `📦 <b>Nakladnoy:</b> #${invoice.id} (${invoice.totalToStock} dona)\n` +
+        `🕒 <b>Vaqti:</b> ${time(slot.timeFrom, { dateStyle: 'short' })} ${time(slot.timeFrom, clock)} - ${time(slot.timeTo, clock)}`,
+      { parse_mode: 'HTML' },
+    );
+
+    const docs = await this.invoicesApi.documents(shopId, shopName, invoice.id);
+    const pdf = (filename: string) => ({ filename, contentType: 'application/pdf' });
+    if (docs.invoicePdf) {
+      await this.bot.sendDocument(chatId, docs.invoicePdf, {}, pdf(`nakladnoy-${invoice.id}.pdf`));
+    }
+    await this.bot.sendDocument(
+      chatId,
+      docs.qrPdf,
+      { caption: `QR-kodlar: ${docs.stickersTotal} ta (har donaga ${docs.stickersPerItem} tadan)` },
+      pdf(`qr-${invoice.id}.pdf`),
+    );
   }
 
   /**
@@ -612,11 +663,10 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       const poolSource = latestInvoice.stock?.poolSource || 'FULLFILMENT';
 
       // Step 2: Check available time slots
-      const tashkentOffsetMs = 5 * 60 * 60 * 1000;
       const payloadObj = {
         invoiceIds: [Number(invoiceId || latestInvoice.invoiceId)],
         poolSource: poolSource || 'FULLFILMENT',
-        timeFrom: Date.now() + tashkentOffsetMs,
+        timeFrom: Date.now() + 60 * 60 * 1000,
       };
 
       const slotRes = await fetch(

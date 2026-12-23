@@ -1,29 +1,42 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Uzum ERP
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+## MCP server (AI agentlar uchun)
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Manzil: `https://uzum-erp.onrender.com/mcp` (Streamable HTTP). Kalit: `Authorization: Bearer <MCP_API_KEY>`.
 
-## Description
+```bash
+claude mcp add --transport http uzum-erp https://uzum-erp.onrender.com/mcp \
+  --header "Authorization: Bearer <MCP_API_KEY>"
+```
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+Sarlavha qo'sha olmaydigan mijozlar uchun `MCP_ALLOW_URL_KEY=true` qo'yib, `/mcp/<MCP_API_KEY>` manzilini ishlating. Bunda kalit havolaning ichida bo'ladi, uni hech kimga bermang.
+
+| Bo'lim | Vositalar |
+| --- | --- |
+| Nakladnoy (FBO) | `list_invoices`, `get_invoice`, `search_skus_for_invoice`, `create_invoice`, `replace_invoice_items`, `list_time_slots`, `set_time_slot`, `set_invoice_ettn`, `cancel_invoice`, `get_invoice_documents`, `print_sku_qr_codes` |
+| Mahsulot | `list_products`, `get_product`, `get_category_requirements`, `get_attribute_options`, `create_product`, `edit_product`, `resubmit_blocked_product`, `set_product_attributes`, `edit_skus`, `update_prices`, `archive_product` |
+| Marketing | `list_sales`, `get_sale_products`, `add_products_to_sale`, `edit_sale_prices`, `remove_product_from_sale`, `list_promotions`, `set_promotion` |
+| Analitika va sharhlar | `list_shops`, `get_sales_analytics`, `get_finance_overview`, `list_orders`, `list_expenses`, `list_reviews`, `reply_to_review` |
+
+QR soni har donaga: FOOTZY - 2, ParfumePoint - 1.
+
+## Avtomatik bron
+
+Bot har 30 soniyada tekshiradi: "Yaratilgan" holatidagi, vaqti tanlanmagan yangi nakladnoyga eng yaqin bo'sh vaqtni o'zi bron qiladi, keyin guruhga nakladnoy PDF'i va QR-kodlarni yuboradi.
+
+## Muhit o'zgaruvchilari
+
+| Nomi | Standart | Vazifasi |
+| --- | --- | --- |
+| `MCP_API_KEY` | - | MCP kaliti. Berilmasa MCP yopiq (503) |
+| `MCP_ALLOW_URL_KEY` | `false` | Kalitni URL ichida qabul qilish |
+| `UZUM_IMAGES_UPLOAD_KEY` | - | Yangi rasm yuklash uchun (Uzum rasm yuklash so'rovidagi `Authorization` qiymati). Berilmasa faqat images.uzum.uz rasmlari ishlaydi |
+| `PUBLIC_BASE_URL` | `RENDER_EXTERNAL_URL` | PDF havolalari uchun server manzili |
+| `AUTO_BOOK_SLOTS` | `true` | `false` - avtomatik bronni o'chiradi |
+| `AUTO_BOOK_MIN_LEAD_HOURS` | `2` | Vaqt hozirdan kamida necha soat keyin bo'lsin |
+| `AUTO_BOOK_MAX_DAYS` | `30` | Eng uzog'i necha kun ichida |
+| `AUTO_BOOK_MAX_INVOICE_AGE_DAYS` | `7` | Bundan eski nakladnoylarga tegilmaydi |
+| `QR_LABEL_TYPE_ID` | `5` | 5: 43x25 termo, 1: 30x20 termo, 2: 38x21.2, 3: 48.5x25.4, 4: 70x37 |
 
 ## Project setup
 
