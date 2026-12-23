@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { UzumAuthService } from '../uzum-integration/uzum-auth/uzum-auth.service';
 
@@ -24,7 +24,7 @@ export interface UzumRequestOptions {
 
 /** Uzum seller kabineti API'lariga yagona kirish nuqtasi. */
 @Injectable()
-export class UzumClient {
+export class UzumClient implements OnApplicationBootstrap {
   private readonly logger = new Logger(UzumClient.name);
   private refreshing: Promise<string | null> | null = null;
 
@@ -40,6 +40,23 @@ export class UzumClient {
     private readonly prisma: PrismaService,
     private readonly auth: UzumAuthService,
   ) {}
+
+  /** Rasmiy seller OpenAPI shu serverdan ochiladimi: JSON javob (401 ham) - ha, HTML - tarmoq bloki. */
+  async onApplicationBootstrap() {
+    if (process.env.NODE_ENV === 'test') return;
+    const key = process.env.UZUM_OPENAPI_KEY;
+    try {
+      const res = await fetch('https://api-seller.uzum.uz/api/seller-openapi/v1/shops', {
+        headers: { Accept: 'application/json', ...(key ? { Authorization: key } : {}) },
+        signal: AbortSignal.timeout(20_000),
+      });
+      this.logger.log(
+        `Uzum OpenAPI: HTTP ${res.status}, type=${res.headers.get('content-type')}, kalit=${key ? 'bor' : "yo'q"}`,
+      );
+    } catch (err: any) {
+      this.logger.warn(`Uzum OpenAPI: ${err.message}`);
+    }
+  }
 
   get<T = any>(path: string, query?: UzumRequestOptions['query']): Promise<T> {
     return this.request<T>('GET', path, { query });
