@@ -18,7 +18,9 @@ export class UzumOpenApi implements OnApplicationBootstrap {
 
   private get key(): string {
     const raw = process.env.UZUM_OPENAPI_KEY || process.env.UZUM_API_KEYS || '';
-    return raw.trim().replace(/^["']|["']$/g, '').replace(/^Bearer\s+/i, '');
+    const key = raw.trim().replace(/^["']|["']$/g, '').replace(/^Bearer\s+/i, '');
+    // Kalit 32 baytning base64 yozuvi: nusxalashda oxirgi "=" ko'pincha tushib qoladi
+    return /^[A-Za-z0-9+/]{43}$/.test(key) ? `${key}=` : key;
   }
 
   get enabled(): boolean {
