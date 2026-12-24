@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { KeepAliveService } from './keep-alive.service';
 import { AuthModule } from './modules/auth/auth.module';
 import { UzumIntegrationModule } from './modules/uzum-integration/uzum-integration.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
@@ -45,6 +46,6 @@ import { McpModule } from './modules/mcp/mcp.module';
     McpModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, KeepAliveService],
 })
 export class AppModule {}
