@@ -29,6 +29,10 @@ Bot har 30 soniyada tekshiradi: "Yaratilgan" holatidagi, vaqti tanlanmagan yangi
 | Nomi | Standart | Vazifasi |
 | --- | --- | --- |
 | `MCP_API_KEY` | - | MCP kaliti. Berilmasa MCP yopiq (503) |
+| `UZUM_TRANSPORT` | `direct` | Kabinet so'rovlari yo'li: `direct` - to'g'ridan-to'g'ri, `browser` - [Browser Worker](browser-worker/README.md) orqali. OpenAPI'ga ta'sir qilmaydi |
+| `UZUM_BROWSER_WORKER_URL` | - | Worker manzili (`browser` uchun majburiy) |
+| `UZUM_BROWSER_WORKER_SECRET` | - | Worker'dagi `WORKER_SECRET` bilan bir xil (`browser` uchun majburiy) |
+| `UZUM_BROWSER_TIMEOUT` | `30000` | Worker so'rovining chegarasi, ms |
 | `UZUM_OPENAPI_KEY` (yoki `UZUM_API_KEYS`) | - | Rasmiy Uzum API kaliti. Bor bo'lsa mahsulotlar, narx, nakladnoy ro'yxati, savdo, xarajat va yorliqlar shu API orqali ishlaydi |
 | `KEEP_ALIVE` | `true` | Render serverini uxlatmaslik uchun har 10 daqiqada o'ziga so'rov. `false` - o'chiradi |
 | `MCP_ALLOW_URL_KEY` | `false` | Kalitni URL ichida qabul qilish |

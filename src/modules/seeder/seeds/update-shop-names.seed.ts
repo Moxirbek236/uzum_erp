@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../core/prisma/prisma.service';
+import { uzumFetch } from '../../uzum-api/uzum-transport';
 
 @Injectable()
 export class UpdateShopNamesSeed {
@@ -29,7 +30,7 @@ export class UpdateShopNamesSeed {
     }
 
     try {
-      const res = await fetch('https://api-seller.uzum.uz/api/seller/shop/', { headers });
+      const res = await uzumFetch('https://api-seller.uzum.uz/api/seller/shop/', { headers });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {

@@ -1,0 +1,17 @@
+# Doimiy ishlash uchun tavsiya etilgan sozlama (pullik: narxlar https://render.com/pricing).
+# Render Dashboard > New > Blueprint, "Blueprint path": browser-worker/render.yaml
+services:
+  - type: pserv # private service: internetdan ko'rinmaydi, ERP unga ichki tarmoqdan kiradi
+    name: uzum-browser-worker
+    runtime: docker
+    region: oregon # ERP bilan bir hududda bo'lishi shart
+    plan: standard # 2 GB RAM: Chromium uchun
+    branch: main
+    rootDir: browser-worker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: WORKER_SECRET
+        generateValue: true

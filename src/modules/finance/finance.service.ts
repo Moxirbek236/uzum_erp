@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { UzumOpenApi } from '../uzum-api/uzum-open-api.service';
+import { uzumFetch } from '../uzum-api/uzum-transport';
 
 const SYNC_DAYS = 90;
 
@@ -98,7 +99,7 @@ export class FinanceService {
       // 1. Sync Finance Info
       try {
         const infoUrl = `${baseUrl}/api/seller/finance/info?shopIds=${shopIds}`;
-        const res = await fetch(infoUrl, { headers });
+        const res = await uzumFetch(infoUrl, { headers });
         if (res.ok) {
           const data = await res.json();
           const payload = data.payload || {};
@@ -118,7 +119,7 @@ export class FinanceService {
           // Let's refetch per shop to store accurately!
           
           for (const shop of shops) {
-            const shopRes = await fetch(`${baseUrl}/api/seller/finance/info?shopIds=${shop.uzumShopId}`, { headers });
+            const shopRes = await uzumFetch(`${baseUrl}/api/seller/finance/info?shopIds=${shop.uzumShopId}`, { headers });
             if (shopRes.ok) {
               const sData = await shopRes.json();
               const sPayload = sData.payload || {};
@@ -147,7 +148,7 @@ export class FinanceService {
                 };
                 const encodedQuery = encodeURIComponent(JSON.stringify(queryObj));
                 const cubeUrl = `https://analytics-seller.uzum.uz/cubejs-api/v1/load?query=${encodedQuery}&queryType=multi`;
-                const cubeRes = await fetch(cubeUrl, { headers });
+                const cubeRes = await uzumFetch(cubeUrl, { headers });
                 if (cubeRes.ok) {
                   const cubeData = await cubeRes.json();
                   if (cubeData.results && cubeData.results.length > 0) {
