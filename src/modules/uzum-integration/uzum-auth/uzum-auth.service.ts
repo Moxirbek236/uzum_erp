@@ -67,7 +67,7 @@ export class UzumAuthService {
 
       const verifyRes = await fetch(`${this.baseUrl}/api/seller/verification`, {
         method: 'GET',
-        headers: createUzumHeaders({ token: isCookie ? undefined : tokenStr }),
+        headers: createUzumHeaders({ token: tokenStr }),
       });
 
       if (verifyRes.ok) {
