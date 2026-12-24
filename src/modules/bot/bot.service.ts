@@ -6,6 +6,7 @@ import { UzumInvoicesApi } from '../uzum-api/uzum-invoices.api';
 import { TimeSlot } from '../uzum-api/slot-picker';
 import * as fs from 'fs';
 import * as path from 'path';
+import { uzumFetch } from '../uzum-api/uzum-transport';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const TelegramBot = require('node-telegram-bot-api');
@@ -624,7 +625,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       const headers = this.getAuthHeaders(token);
 
       // Step 1: Get latest CREATED invoice
-      const invoiceRes = await fetch(
+      const invoiceRes = await uzumFetch(
         `${baseUrl}/api/seller/shop/${shopId}/invoice?page=0&size=20`,
         { headers },
       );
@@ -669,7 +670,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
         timeFrom: Date.now() + 60 * 60 * 1000,
       };
 
-      const slotRes = await fetch(
+      const slotRes = await uzumFetch(
         `${baseUrl}/api/seller/shop/${shopId}/v2/invoice/time-slot/get`,
         {
           method: 'POST',
@@ -925,7 +926,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       const baseUrl = process.env.UZUM_SELLER_API_BASE || 'https://api-seller.uzum.uz';
       const headers = this.getAuthHeaders(token);
 
-      const res = await fetch(
+      const res = await uzumFetch(
         `${baseUrl}/api/seller/shop/${shopId}/invoice?page=0&size=20`,
         { headers },
       );
@@ -1025,7 +1026,7 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
       const baseUrl = process.env.UZUM_SELLER_API_BASE || 'https://api-seller.uzum.uz';
       const headers = this.getAuthHeaders(token);
 
-      const res = await fetch(
+      const res = await uzumFetch(
         `${baseUrl}/api/seller/shop/${shopId}/v2/invoice/time-slot/set`,
         {
           method: 'POST',

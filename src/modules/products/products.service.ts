@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
+import { uzumFetch } from '../uzum-api/uzum-transport';
 
 @Injectable()
 export class ProductsService {
@@ -74,7 +75,7 @@ export class ProductsService {
           this.logger.log(`Fetching products for shop ${shop.name} (${shopId})...`);
           
           const url = `${baseUrl}/api/seller/shop/${shopId}/product/getProducts?page=0&size=1000&filter=ALL&sortBy=id&searchQuery=&order=descending`;
-          const res = await fetch(url, { headers });
+          const res = await uzumFetch(url, { headers });
           
           if (!res.ok) {
             const errBody = await res.text();

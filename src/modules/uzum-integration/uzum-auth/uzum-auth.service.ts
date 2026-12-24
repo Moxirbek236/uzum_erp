@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../core/prisma/prisma.service';
 import { createUzumHeaders } from '../../uzum-api/uzum-request-headers';
+import { uzumFetch } from '../../uzum-api/uzum-transport';
 
 @Injectable()
 export class UzumAuthService {
@@ -25,7 +26,7 @@ export class UzumAuthService {
         client_id: 'b2b-front',
       });
 
-      const response = await fetch(`${this.baseUrl}/api/oauth/token`, {
+      const response = await uzumFetch(`${this.baseUrl}/api/oauth/token`, {
         method: 'POST',
         headers: {
           ...createUzumHeaders({
@@ -65,7 +66,7 @@ export class UzumAuthService {
         return null;
       }
 
-      const verifyRes = await fetch(`${this.baseUrl}/api/seller/verification`, {
+      const verifyRes = await uzumFetch(`${this.baseUrl}/api/seller/verification`, {
         method: 'GET',
         headers: createUzumHeaders({ token: tokenStr }),
       });
@@ -96,7 +97,7 @@ export class UzumAuthService {
       let shopsData: Array<{ id: number; shopTitle?: string; name?: string; title?: string }> = [];
 
       try {
-        const res = await fetch(`${this.financeUrl}/api/seller/shop/`, {
+        const res = await uzumFetch(`${this.financeUrl}/api/seller/shop/`, {
           headers: createUzumHeaders({ token }),
         });
         if (res.ok) {
@@ -110,7 +111,7 @@ export class UzumAuthService {
       // 2. Try check_token if no shops found from previous endpoint
       if (shopsData.length === 0) {
         try {
-          const checkRes = await fetch(`${this.financeUrl}/api/auth/seller/check_token`, {
+          const checkRes = await uzumFetch(`${this.financeUrl}/api/auth/seller/check_token`, {
             method: 'POST',
             headers: createUzumHeaders({
               token,

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../core/prisma/prisma.service';
+import { uzumFetch } from '../uzum-api/uzum-transport';
 
 @Injectable()
 export class ReviewsService {
@@ -249,7 +250,7 @@ Javobingiz tabiiy inson yozganidek eshitilsin, robotik so'zlardan qoching. Faqat
       for (let i = 0; i < payloadsToTry.length; i++) {
         const payload = payloadsToTry[i];
         
-        const res = await fetch(`${baseUrl}/api/seller/product-reviews/reply/create`, {
+        const res = await uzumFetch(`${baseUrl}/api/seller/product-reviews/reply/create`, {
           method: 'POST',
           headers,
           body: JSON.stringify(payload),
@@ -375,13 +376,13 @@ Javobingiz tabiiy inson yozganidek eshitilsin, robotik so'zlardan qoching. Faqat
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const resAll = await fetch(`${baseUrl}/api/seller/product-reviews?page=0&size=50`, {
+      const resAll = await uzumFetch(`${baseUrl}/api/seller/product-reviews?page=0&size=50`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ filter: 'ALL' }),
       });
 
-      const resNoReply = await fetch(`${baseUrl}/api/seller/product-reviews?page=0&size=50`, {
+      const resNoReply = await uzumFetch(`${baseUrl}/api/seller/product-reviews?page=0&size=50`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ filter: 'NO_REPLY' }),

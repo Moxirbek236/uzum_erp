@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { SocketGatewayGateway } from '../socket-gateway/socket-gateway.gateway';
+import { uzumFetch } from '../uzum-api/uzum-transport';
 
 @Injectable()
 export class NotificationsService {
@@ -32,7 +33,7 @@ export class NotificationsService {
         headers['Authorization'] = `Bearer ${user.uzumToken}`;
       }
 
-      const res = await fetch(`${this.baseUrl}/api/v1/seller/notification/unread-count`, {
+      const res = await uzumFetch(`${this.baseUrl}/api/v1/seller/notification/unread-count`, {
         method: 'GET',
         headers,
       });

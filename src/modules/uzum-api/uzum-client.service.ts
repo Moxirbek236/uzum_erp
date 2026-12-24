@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { UzumAuthService } from '../uzum-integration/uzum-auth/uzum-auth.service';
 import { createUzumHeaders } from './uzum-request-headers';
+import { uzumFetch } from './uzum-transport';
 
 export class UzumApiError extends Error {
   constructor(
@@ -96,7 +97,7 @@ export class UzumClient {
       contentType: options.body === undefined ? undefined : 'application/json',
     });
 
-    return fetch(url, {
+    return uzumFetch(url, {
       method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),

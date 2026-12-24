@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
+import { uzumFetch } from '../uzum-api/uzum-transport';
 
 @Injectable()
 export class FboInvoicesService {
@@ -49,7 +50,7 @@ export class FboInvoicesService {
 
     for (const shop of shops) {
       try {
-        const response = await fetch(`${this.baseUrl}/api/seller/shop/${shop.uzumShopId}/invoice?page=0&size=50`, {
+        const response = await uzumFetch(`${this.baseUrl}/api/seller/shop/${shop.uzumShopId}/invoice?page=0&size=50`, {
           headers,
         });
 
