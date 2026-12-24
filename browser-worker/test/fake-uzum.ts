@@ -20,6 +20,7 @@ const CHALLENGE = '<html><title>Just a moment...</title>Enable JavaScript and co
 export class FakeUzum {
   readonly seen: Seen[] = [];
   originStatus = 200;
+  originHits = 0;
   private server!: Server;
 
   async start(): Promise<void> {
@@ -51,8 +52,9 @@ export class FakeUzum {
         const host = req.headers.host ?? '';
         const path = req.url ?? '';
         if (host === 'seller.uzum.uz') {
+          this.originHits++;
           res.writeHead(this.originStatus, { 'content-type': 'text/html' });
-          res.end(this.originStatus === 200 ? '<html>kabinet</html>' : CHALLENGE);
+          res.end(this.originStatus === 403 ? CHALLENGE : '<html>kabinet</html>');
           return;
         }
         const body = Buffer.concat(chunks).toString();

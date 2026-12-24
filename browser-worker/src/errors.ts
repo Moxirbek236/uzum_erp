@@ -31,6 +31,14 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  */
 export type Outcome = 'not_sent' | 'unknown';
 
+/** Kabinet sahifasining o'zi Cloudflare tekshiruvini so'radi. Uni yechmaymiz va qayta urinmaymiz. */
+export class ChallengeError extends Error {
+  constructor(readonly status: number) {
+    super('seller.uzum.uz Cloudflare tekshiruvini talab qilyapti');
+    this.name = 'ChallengeError';
+  }
+}
+
 export class WorkerError extends Error {
   constructor(
     readonly code: ErrorCode,

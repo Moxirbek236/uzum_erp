@@ -2,7 +2,7 @@
 
 ERP va Uzum seller kabineti o'rtasidagi alohida xizmat. ERP oddiy HTTP so'rov yuboradi, worker uni haqiqiy Chromium ichida, `seller.uzum.uz` sahifasidan bajaradi va javobni qaytaradi.
 
-> **Cloudflare haqida.** Worker Cloudflare tekshiruvini chetlab o'tmaydi: o'zini boshqa brauzer qilib ko'rsatmaydi va tekshiruvni yechmaydi. Uzum bu serverni to'xtatsa, javob `status: 403, challenge: true` bo'ladi. Bunday holatda yagona to'g'ri yo'l - Uzumdan server IP'siga ruxsat olish yoki rasmiy OpenAPI'dan foydalanish.
+> **Cloudflare haqida.** Worker Cloudflare tekshiruvini chetlab o'tmaydi: o'zini boshqa brauzer qilib ko'rsatmaydi va tekshiruvni yechmaydi. Uzum bu serverni to'xtatsa, javob `status: 403, challenge: true` bo'ladi. 2026-yil 24-dekabrdagi tekshiruvda Render (Oregon) dan ochilgan Chromium'ga `seller.uzum.uz` sahifasining o'zi ham shu tekshiruvni qaytardi. Bunday holatda yagona to'g'ri yo'l - Uzumdan server IP'siga ruxsat olish yoki rasmiy OpenAPI'dan foydalanish.
 
 ## So'rov yo'li
 
@@ -98,7 +98,7 @@ Cron Job kerak emas: eskirgan sessiyalarni tozalash, Chromium'ni tiklash va xoti
 | Belgi | Sababi va yechimi |
 | --- | --- |
 | `challenge: true`, `probe.result reachable: false` | Cloudflare server IP'sini to'xtatyapti. Uzumdan ruxsat so'rang, `UZUM_TRANSPORT=direct` qoldiring |
-| `ORIGIN_UNAVAILABLE` | `seller.uzum.uz` ochilmadi. Logdagi `origin.refused` holatiga qarang |
+| `ORIGIN_UNAVAILABLE` | `seller.uzum.uz` ochilmadi (Cloudflare'dan boshqa sabab). Logdagi `origin.refused` holatiga qarang |
 | `UNAUTHORIZED` | `WORKER_SECRET` va `UZUM_BROWSER_WORKER_SECRET` har xil |
 | `TARGET_NOT_ALLOWED` | Yangi endpoint `src/allowlist.ts` ga qo'shilmagan |
 | Ko'p `401` | ERP'da `AUTO_LOGIN`, `UZUM_USERNAME`, `UZUM_PASSWORD` ni tekshiring |
