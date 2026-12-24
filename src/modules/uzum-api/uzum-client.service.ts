@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { UzumAuthService } from '../uzum-integration/uzum-auth/uzum-auth.service';
+import { createUzumHeaders } from './uzum-request-headers';
 
 export class UzumApiError extends Error {
   constructor(
@@ -89,13 +90,11 @@ export class UzumClient {
       }
     }
 
-    const headers: Record<string, string> = {
-      Accept: options.binary ? '*/*' : 'application/json',
-      'Accept-Language': 'uz-UZ',
-    };
-    if (token.includes('=')) headers.Cookie = token;
-    else headers.Authorization = `Bearer ${token}`;
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    const headers = createUzumHeaders({
+      token,
+      accept: options.binary ? '*/*' : undefined,
+      contentType: options.body === undefined ? undefined : 'application/json',
+    });
 
     return fetch(url, {
       method,
