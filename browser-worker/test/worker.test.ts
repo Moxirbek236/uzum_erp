@@ -270,10 +270,20 @@ describe('sessiyalar', () => {
   });
 
   it("kabinet sahifasi yopiq bo'lsa so'rov yuborilmaganini aytadi", async () => {
-    uzum.originStatus = 403;
+    uzum.originStatus = 500;
     const res = await send({ accountId: 'yopiq', method: 'POST', url: `${API}/shop/`, body: '{}' });
     uzum.originStatus = 200;
     expect(res).toMatchObject({ http: 502, error: { code: 'ORIGIN_UNAVAILABLE', outcome: 'not_sent' } });
+    expect(uzum.seen).toHaveLength(0);
+  });
+
+  it("kabinet sahifasi Cloudflare tekshiruvini so'rasa 403 qaytaradi, qayta urinmaydi", async () => {
+    uzum.originStatus = 403;
+    uzum.originHits = 0;
+    const res = await send({ accountId: 'tekshiruv', url: `${API}/shop/` });
+    uzum.originStatus = 200;
+    expect(res).toMatchObject({ http: 200, success: false, status: 403, challenge: true });
+    expect(uzum.originHits).toBe(1);
     expect(uzum.seen).toHaveLength(0);
   });
 });

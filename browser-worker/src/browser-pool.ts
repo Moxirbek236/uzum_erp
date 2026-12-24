@@ -3,7 +3,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from 'playwright';
 import { isUzumHost } from './allowlist.js';
 import type { Config } from './config.js';
-import { WorkerError } from './errors.js';
+import { ChallengeError, WorkerError } from './errors.js';
 import { isChallenge, parseCookies } from './headers.js';
 
 const ORIGIN_URL = 'https://seller.uzum.uz/';
@@ -85,7 +85,7 @@ export class BrowserPool {
       session.busy--;
       // Kontekst buzilgan bo'lishi mumkin: keyingi urinish yangisini ochadi
       if (session.busy === 0) await this.closeSession(session);
-      if (err instanceof WorkerError) throw err;
+      if (err instanceof WorkerError || err instanceof ChallengeError) throw err;
       throw new WorkerError('ORIGIN_UNAVAILABLE', `Kabinet sahifasi ochilmadi: ${reason(err)}`);
     }
     return {
@@ -220,12 +220,8 @@ export class BrowserPool {
         const body = await response.text().catch(() => '');
         const challenged = isChallenge(status, response.headers(), body);
         this.log.warn({ event: 'origin.refused', status, challenged });
-        throw new WorkerError(
-          'ORIGIN_UNAVAILABLE',
-          challenged
-            ? 'seller.uzum.uz Cloudflare tekshiruvini talab qilyapti'
-            : `seller.uzum.uz HTTP ${status} qaytardi`,
-        );
+        if (challenged) throw new ChallengeError(status);
+        throw new WorkerError('ORIGIN_UNAVAILABLE', `seller.uzum.uz HTTP ${status} qaytardi`);
       }
       const network = await context.newCDPSession(page);
       await network.send('Network.enable');

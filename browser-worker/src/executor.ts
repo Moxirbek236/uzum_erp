@@ -3,7 +3,7 @@ import type { Page } from 'playwright';
 import { LOGIN_PATH, type Method } from './allowlist.js';
 import type { BrowserPool, Tab } from './browser-pool.js';
 import type { Config } from './config.js';
-import { WorkerError } from './errors.js';
+import { ChallengeError, WorkerError } from './errors.js';
 import { isChallenge, returnedHeaders, splitHeaders } from './headers.js';
 import { Semaphore } from './semaphore.js';
 
@@ -58,6 +58,7 @@ export class Executor {
         try {
           return await this.attempt(request, deadline);
         } catch (err) {
+          if (err instanceof ChallengeError) return this.record(challengeResponse(err.status));
           if (!(err instanceof WorkerError)) throw err;
           const retryable =
             ['BROWSER_UNAVAILABLE', 'ORIGIN_UNAVAILABLE', 'UPSTREAM_NETWORK'].includes(err.code) &&
@@ -70,6 +71,15 @@ export class Executor {
     } finally {
       release();
     }
+  }
+
+  private record(response: UpstreamResponse): UpstreamResponse {
+    this.lastUpstream = {
+      at: new Date().toISOString(),
+      status: response.status,
+      challenge: response.challenge,
+    };
+    return response;
   }
 
   private async attempt(request: UpstreamRequest, deadline: number): Promise<UpstreamResponse> {
@@ -92,12 +102,7 @@ export class Executor {
       healthy = true;
       // Login sahifasi bir martalik: undagi holat keyingi loginga o'tmaydi
       if (response.sessionExpired || request.url.pathname === LOGIN_PATH) lease.expire();
-      this.lastUpstream = {
-        at: new Date().toISOString(),
-        status: response.status,
-        challenge: response.challenge,
-      };
-      return response;
+      return this.record(response);
     } finally {
       watcher.stop();
       await lease.release(healthy);
@@ -164,6 +169,18 @@ export class Executor {
       run.catch(() => undefined);
     }
   }
+}
+
+/** So'rovning o'zi yuborilmadi, lekin ERP uchun ma'nosi bir xil: Cloudflare bu serverni to'xtatyapti. */
+function challengeResponse(status: number): UpstreamResponse {
+  return {
+    status,
+    headers: { 'cf-mitigated': 'challenge' },
+    bodyEncoding: 'utf8',
+    body: '',
+    challenge: true,
+    sessionExpired: false,
+  };
 }
 
 interface Seen {
